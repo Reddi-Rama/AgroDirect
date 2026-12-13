@@ -1,3 +1,5 @@
+
+
 import { z } from "zod";
 
 export const farmerSchema = z.object({
@@ -11,7 +13,7 @@ export const farmerSchema = z.object({
   harvestReadyDate: z.string().optional(),
   collectionPoint: z.string().max(120).optional(),
   bankRef: z.string().max(60).optional(),
-  consent: z.literal(true, { errorMap: () => ({ message: "Farmer consent is required" }) }),
+  consent: z.literal(true, { error: "Farmer consent is required" }),
 });
 export type FarmerInput = z.infer<typeof farmerSchema>;
 

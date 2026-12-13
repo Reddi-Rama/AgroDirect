@@ -18,7 +18,8 @@ export async function signSession(s: Session) {
 }
 
 export async function getSession(): Promise<Session | null> {
-  const token = cookies().get(COOKIE)?.value;
+  const cookieStore = await cookies();
+const token = cookieStore.get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key());
