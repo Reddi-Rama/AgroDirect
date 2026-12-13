@@ -1,0 +1,286 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  CORPORATE_ADMIN
+  PROCUREMENT_MANAGER
+  VILLAGE_COORDINATOR
+  LOGISTICS_MANAGER
+  WAREHOUSE_MANAGER
+  FINANCE_MANAGER
+  FARMER
+}
+enum Crop {
+  WHEAT
+  PADDY
+}
+enum FarmerStatus {
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+enum FacilityType {
+  MILL
+  WAREHOUSE
+  PROCUREMENT_CENTRE
+}
+enum PlanStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ACTIVE
+  COMPLETED
+  REJECTED
+}
+enum OfferStatus {
+  DRAFT
+  OFFERED
+  ACCEPTED
+  DECLINED
+  COLLECTED
+}
+enum TripStatus {
+  SCHEDULED
+  COLLECTING
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+enum QualityResult {
+  ACCEPTED
+  PARTIAL
+  REJECTED
+}
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  PAID
+  FAILED
+}
+enum ExpenseCategory {
+  LABOUR
+  BAGS
+  STITCHING
+  LOADING
+  UNLOADING
+  TRANSPORT
+  FUEL
+  OTHER
+}
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  farmerId     String?  @unique
+  farmer       Farmer?  @relation(fields: [farmerId], references: [id])
+  villages     Village[] @relation("Coordinator")
+  createdAt    DateTime @default(now())
+}
+
+model Village {
+  id             String   @id @default(cuid())
+  name           String
+  mandal         String
+  district       String
+  state          String   @default("Telangana")
+  lat            Float?
+  lng            Float?
+  estProductionQtl Float  @default(0)
+  collectionPoint String?
+  status         String   @default("ACTIVE")
+  coordinatorId  String?
+  coordinator    User?    @relation("Coordinator", fields: [coordinatorId], references: [id])
+  farmers        Farmer[]
+  trips          CollectionTrip[]
+  plans          ProcurementPlan[]
+  @@unique([name, mandal, district])
+}
+
+model Farmer {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  fullName         String
+  mobile           String
+  villageId        String
+  village          Village  @relation(fields: [villageId], references: [id])
+  address          String?
+  landAcres        Float
+  crop             Crop
+  estQuantityQtl   Float
+  harvestReadyDate DateTime?
+  collectionPoint  String?
+  bankRefEncrypted String?
+  status           FarmerStatus @default(PENDING)
+  consentGivenAt   DateTime?
+  createdAt        DateTime @default(now())
+  user             User?
+  offers           FarmerOffer[]
+  payments         Payment[]
+  tickets          SupportTicket[]
+}
+
+model Mediator {
+  id        String @id @default(cuid())
+  name      String
+  mobile    String
+  location  String
+  purchases MediatorPurchase[]
+  payments  Payment[]
+}
+
+model Facility {
+  id          String @id @default(cuid())
+  name        String
+  type        FacilityType
+  location    String
+  lat         Float?
+  lng         Float?
+  capacityQtl Float
+  stockQtl    Float @default(0)
+  trips       CollectionTrip[]
+  weighments  Weighment[]
+}
+
+model Vehicle {
+  id           String @id @default(cuid())
+  regNumber    String @unique
+  kind         String  // TRACTOR_TROLLEY, TRUCK
+  capacityQtl  Float
+  trips        CollectionTrip[]
+}
+
+model ProcurementPlan {
+  id            String @id @default(cuid())
+  title         String
+  crop          Crop
+  season        String
+  targetQtl     Float
+  pricePerQtl   Float
+  budget        Float
+  qualitySpec   String
+  startDate     DateTime
+  endDate       DateTime
+  status        PlanStatus @default(DRAFT)
+  villages      Village[]
+  offers        FarmerOffer[]
+  trips         CollectionTrip[]
+  mediatorPurchases MediatorPurchase[]
+}
+
+model FarmerOffer {
+  id            String @id @default(cuid())
+  planId        String
+  plan          ProcurementPlan @relation(fields: [planId], references: [id])
+  farmerId      String
+  farmer        Farmer @relation(fields: [farmerId], references: [id])
+  pricePerQtl   Float
+  expectedQtl   Float
+  collectedQtl  Float @default(0)
+  collectionDate DateTime
+  paymentTerms  String
+  status        OfferStatus @default(DRAFT)
+  tripId        String?
+  trip          CollectionTrip? @relation(fields: [tripId], references: [id])
+}
+
+model CollectionTrip {
+  id            String @id @default(cuid())
+  planId        String
+  plan          ProcurementPlan @relation(fields: [planId], references: [id])
+  villageId     String
+  village       Village @relation(fields: [villageId], references: [id])
+  vehicleId     String?
+  vehicle       Vehicle? @relation(fields: [vehicleId], references: [id])
+  facilityId    String
+  facility      Facility @relation(fields: [facilityId], references: [id])
+  scheduledDate DateTime
+  quantityQtl   Float @default(0)
+  status        TripStatus @default(SCHEDULED)
+  transportCost Float @default(0)
+  labourCost    Float @default(0)
+  offers        FarmerOffer[]
+  weighments    Weighment[]
+}
+
+model MediatorPurchase {
+  id                 String @id @default(cuid())
+  planId             String
+  plan               ProcurementPlan @relation(fields: [planId], references: [id])
+  mediatorId         String
+  mediator           Mediator @relation(fields: [mediatorId], references: [id])
+  pricePerQtl        Float
+  offeredQtl         Float
+  bagsIncluded       Boolean @default(false)
+  loadingIncluded    Boolean @default(false)
+  unloadingIncluded  Boolean @default(false)
+  transportIncluded  Boolean @default(false)
+  moisturePct        Float?
+  deliveryLocation   String
+  handlingCharges    Float @default(0)
+  acceptedQtl        Float @default(0)
+  totalCost          Float @default(0)
+  weighments         Weighment[]
+}
+
+model Weighment {
+  id            String @id @default(cuid())
+  facilityId    String
+  facility      Facility @relation(fields: [facilityId], references: [id])
+  tripId        String?
+  trip          CollectionTrip? @relation(fields: [tripId], references: [id])
+  mediatorPurchaseId String?
+  mediatorPurchase MediatorPurchase? @relation(fields: [mediatorPurchaseId], references: [id])
+  receivedQtl   Float
+  acceptedQtl   Float
+  rejectedQtl   Float
+  moisturePct   Float
+  result        QualityResult
+  notes         String?
+  approved      Boolean @default(false)
+  createdAt     DateTime @default(now())
+}
+
+model Payment {
+  id         String @id @default(cuid())
+  farmerId   String?
+  farmer     Farmer? @relation(fields: [farmerId], references: [id])
+  mediatorId String?
+  mediator   Mediator? @relation(fields: [mediatorId], references: [id])
+  amount     Float
+  status     PaymentStatus @default(PENDING)
+  reference  String?
+  paidAt     DateTime?
+  createdAt  DateTime @default(now())
+}
+
+model Expense {
+  id        String @id @default(cuid())
+  category  ExpenseCategory
+  amount    Float
+  note      String?
+  incurredAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String @id @default(cuid())
+  farmerId  String
+  farmer    Farmer @relation(fields: [farmerId], references: [id])
+  subject   String
+  body      String
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime @default(now())
+}

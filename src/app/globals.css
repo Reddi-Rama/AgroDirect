@@ -1,0 +1,17 @@
+@import url("https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-field-50 text-field-900 antialiased; }
+  :focus-visible { outline: 2px solid #2f6b3f; outline-offset: 2px; }
+}
+@layer components {
+  .panel { @apply rounded-md border border-field-200 bg-white p-4; }
+  .btn { @apply inline-flex items-center gap-2 rounded bg-field-600 px-3 py-2 text-sm font-medium text-white hover:bg-field-700 disabled:opacity-50; }
+  .btn-quiet { @apply inline-flex items-center gap-2 rounded border border-field-200 bg-white px-3 py-2 text-sm hover:bg-field-100; }
+  .input { @apply w-full rounded border border-field-200 bg-white px-3 py-2 text-sm; }
+  .label { @apply mb-1 block text-sm font-medium; }
+  .err { @apply mt-1 text-xs text-clay; }
+}
